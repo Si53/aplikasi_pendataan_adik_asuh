@@ -168,6 +168,7 @@ export default async function AdminStudentDetailPage({
       id: d.id,
       type: d.type,
       fileUrl: d.fileUrl ? await getPresignedR2Url(d.fileUrl) : "",
+      keterangan: d.keterangan || null,
       uploadedAt: d.uploadedAt.toISOString(),
       kelas: docKelas,
       jenjang: docJenjang,

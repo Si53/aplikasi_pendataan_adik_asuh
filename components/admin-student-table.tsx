@@ -372,12 +372,15 @@ export function AdminStudentTable({
                     >
                       {/* 1. Adik Asuh (Avatar inisial + nama + username) */}
                       <td className="px-5 py-4 border-r border-stone-200">
-                        <div className="flex items-center gap-3">
-                          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-stone-100 font-bold text-stone-700 border border-stone-200 shadow-2xs">
+                        <Link
+                          href={`/admin/dashboard/data-anak-asuh/${item.id}`}
+                          className="group flex items-center gap-3 w-fit max-w-full cursor-pointer"
+                        >
+                          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-stone-100 font-bold text-stone-700 border border-stone-200 shadow-2xs group-hover:bg-orange-50 group-hover:text-orange-700 group-hover:border-orange-200 transition-colors">
                             {initial}
                           </div>
                           <div className="flex flex-col min-w-0">
-                            <span className="font-bold text-stone-900 text-sm truncate">
+                            <span className="font-bold text-stone-900 text-sm truncate group-hover:text-orange-600 group-hover:underline transition-colors">
                               {item.fullName}
                             </span>
                             {item.username && (
@@ -386,7 +389,7 @@ export function AdminStudentTable({
                               </span>
                             )}
                           </div>
-                        </div>
+                        </Link>
                       </td>
 
                       {/* 2. Jenjang & Sekolah */}

@@ -10958,6 +10958,7 @@ export namespace Prisma {
     studentId: number | null
     type: string | null
     fileUrl: string | null
+    keterangan: string | null
     uploadedAt: Date | null
   }
 
@@ -10966,6 +10967,7 @@ export namespace Prisma {
     studentId: number | null
     type: string | null
     fileUrl: string | null
+    keterangan: string | null
     uploadedAt: Date | null
   }
 
@@ -10974,6 +10976,7 @@ export namespace Prisma {
     studentId: number
     type: number
     fileUrl: number
+    keterangan: number
     uploadedAt: number
     _all: number
   }
@@ -10994,6 +10997,7 @@ export namespace Prisma {
     studentId?: true
     type?: true
     fileUrl?: true
+    keterangan?: true
     uploadedAt?: true
   }
 
@@ -11002,6 +11006,7 @@ export namespace Prisma {
     studentId?: true
     type?: true
     fileUrl?: true
+    keterangan?: true
     uploadedAt?: true
   }
 
@@ -11010,6 +11015,7 @@ export namespace Prisma {
     studentId?: true
     type?: true
     fileUrl?: true
+    keterangan?: true
     uploadedAt?: true
     _all?: true
   }
@@ -11105,6 +11111,7 @@ export namespace Prisma {
     studentId: number
     type: string
     fileUrl: string
+    keterangan: string | null
     uploadedAt: Date
     _count: DocumentCountAggregateOutputType | null
     _avg: DocumentAvgAggregateOutputType | null
@@ -11132,6 +11139,7 @@ export namespace Prisma {
     studentId?: boolean
     type?: boolean
     fileUrl?: boolean
+    keterangan?: boolean
     uploadedAt?: boolean
     student?: boolean | StudentDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["document"]>
@@ -11141,6 +11149,7 @@ export namespace Prisma {
     studentId?: boolean
     type?: boolean
     fileUrl?: boolean
+    keterangan?: boolean
     uploadedAt?: boolean
     student?: boolean | StudentDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["document"]>
@@ -11150,6 +11159,7 @@ export namespace Prisma {
     studentId?: boolean
     type?: boolean
     fileUrl?: boolean
+    keterangan?: boolean
     uploadedAt?: boolean
     student?: boolean | StudentDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["document"]>
@@ -11159,10 +11169,11 @@ export namespace Prisma {
     studentId?: boolean
     type?: boolean
     fileUrl?: boolean
+    keterangan?: boolean
     uploadedAt?: boolean
   }
 
-  export type DocumentOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "studentId" | "type" | "fileUrl" | "uploadedAt", ExtArgs["result"]["document"]>
+  export type DocumentOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "studentId" | "type" | "fileUrl" | "keterangan" | "uploadedAt", ExtArgs["result"]["document"]>
   export type DocumentInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     student?: boolean | StudentDefaultArgs<ExtArgs>
   }
@@ -11183,6 +11194,7 @@ export namespace Prisma {
       studentId: number
       type: string
       fileUrl: string
+      keterangan: string | null
       uploadedAt: Date
     }, ExtArgs["result"]["document"]>
     composites: {}
@@ -11612,6 +11624,7 @@ export namespace Prisma {
     readonly studentId: FieldRef<"Document", 'Int'>
     readonly type: FieldRef<"Document", 'String'>
     readonly fileUrl: FieldRef<"Document", 'String'>
+    readonly keterangan: FieldRef<"Document", 'String'>
     readonly uploadedAt: FieldRef<"Document", 'DateTime'>
   }
     
@@ -20976,6 +20989,7 @@ export namespace Prisma {
     studentId: 'studentId',
     type: 'type',
     fileUrl: 'fileUrl',
+    keterangan: 'keterangan',
     uploadedAt: 'uploadedAt'
   };
 
@@ -21779,6 +21793,7 @@ export namespace Prisma {
     studentId?: IntFilter<"Document"> | number
     type?: StringFilter<"Document"> | string
     fileUrl?: StringFilter<"Document"> | string
+    keterangan?: StringNullableFilter<"Document"> | string | null
     uploadedAt?: DateTimeFilter<"Document"> | Date | string
     student?: XOR<StudentScalarRelationFilter, StudentWhereInput>
   }
@@ -21788,6 +21803,7 @@ export namespace Prisma {
     studentId?: SortOrder
     type?: SortOrder
     fileUrl?: SortOrder
+    keterangan?: SortOrderInput | SortOrder
     uploadedAt?: SortOrder
     student?: StudentOrderByWithRelationInput
   }
@@ -21800,6 +21816,7 @@ export namespace Prisma {
     studentId?: IntFilter<"Document"> | number
     type?: StringFilter<"Document"> | string
     fileUrl?: StringFilter<"Document"> | string
+    keterangan?: StringNullableFilter<"Document"> | string | null
     uploadedAt?: DateTimeFilter<"Document"> | Date | string
     student?: XOR<StudentScalarRelationFilter, StudentWhereInput>
   }, "id">
@@ -21809,6 +21826,7 @@ export namespace Prisma {
     studentId?: SortOrder
     type?: SortOrder
     fileUrl?: SortOrder
+    keterangan?: SortOrderInput | SortOrder
     uploadedAt?: SortOrder
     _count?: DocumentCountOrderByAggregateInput
     _avg?: DocumentAvgOrderByAggregateInput
@@ -21825,6 +21843,7 @@ export namespace Prisma {
     studentId?: IntWithAggregatesFilter<"Document"> | number
     type?: StringWithAggregatesFilter<"Document"> | string
     fileUrl?: StringWithAggregatesFilter<"Document"> | string
+    keterangan?: StringNullableWithAggregatesFilter<"Document"> | string | null
     uploadedAt?: DateTimeWithAggregatesFilter<"Document"> | Date | string
   }
 
@@ -22982,6 +23001,7 @@ export namespace Prisma {
   export type DocumentCreateInput = {
     type: string
     fileUrl: string
+    keterangan?: string | null
     uploadedAt?: Date | string
     student: StudentCreateNestedOneWithoutDocumentsInput
   }
@@ -22991,12 +23011,14 @@ export namespace Prisma {
     studentId: number
     type: string
     fileUrl: string
+    keterangan?: string | null
     uploadedAt?: Date | string
   }
 
   export type DocumentUpdateInput = {
     type?: StringFieldUpdateOperationsInput | string
     fileUrl?: StringFieldUpdateOperationsInput | string
+    keterangan?: NullableStringFieldUpdateOperationsInput | string | null
     uploadedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     student?: StudentUpdateOneRequiredWithoutDocumentsNestedInput
   }
@@ -23006,6 +23028,7 @@ export namespace Prisma {
     studentId?: IntFieldUpdateOperationsInput | number
     type?: StringFieldUpdateOperationsInput | string
     fileUrl?: StringFieldUpdateOperationsInput | string
+    keterangan?: NullableStringFieldUpdateOperationsInput | string | null
     uploadedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -23014,12 +23037,14 @@ export namespace Prisma {
     studentId: number
     type: string
     fileUrl: string
+    keterangan?: string | null
     uploadedAt?: Date | string
   }
 
   export type DocumentUpdateManyMutationInput = {
     type?: StringFieldUpdateOperationsInput | string
     fileUrl?: StringFieldUpdateOperationsInput | string
+    keterangan?: NullableStringFieldUpdateOperationsInput | string | null
     uploadedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -23028,6 +23053,7 @@ export namespace Prisma {
     studentId?: IntFieldUpdateOperationsInput | number
     type?: StringFieldUpdateOperationsInput | string
     fileUrl?: StringFieldUpdateOperationsInput | string
+    keterangan?: NullableStringFieldUpdateOperationsInput | string | null
     uploadedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -24099,6 +24125,7 @@ export namespace Prisma {
     studentId?: SortOrder
     type?: SortOrder
     fileUrl?: SortOrder
+    keterangan?: SortOrder
     uploadedAt?: SortOrder
   }
 
@@ -24112,6 +24139,7 @@ export namespace Prisma {
     studentId?: SortOrder
     type?: SortOrder
     fileUrl?: SortOrder
+    keterangan?: SortOrder
     uploadedAt?: SortOrder
   }
 
@@ -24120,6 +24148,7 @@ export namespace Prisma {
     studentId?: SortOrder
     type?: SortOrder
     fileUrl?: SortOrder
+    keterangan?: SortOrder
     uploadedAt?: SortOrder
   }
 
@@ -26215,6 +26244,7 @@ export namespace Prisma {
   export type DocumentCreateWithoutStudentInput = {
     type: string
     fileUrl: string
+    keterangan?: string | null
     uploadedAt?: Date | string
   }
 
@@ -26222,6 +26252,7 @@ export namespace Prisma {
     id?: number
     type: string
     fileUrl: string
+    keterangan?: string | null
     uploadedAt?: Date | string
   }
 
@@ -26560,6 +26591,7 @@ export namespace Prisma {
     studentId?: IntFilter<"Document"> | number
     type?: StringFilter<"Document"> | string
     fileUrl?: StringFilter<"Document"> | string
+    keterangan?: StringNullableFilter<"Document"> | string | null
     uploadedAt?: DateTimeFilter<"Document"> | Date | string
   }
 
@@ -28860,6 +28892,7 @@ export namespace Prisma {
     id?: number
     type: string
     fileUrl: string
+    keterangan?: string | null
     uploadedAt?: Date | string
   }
 
@@ -28930,6 +28963,7 @@ export namespace Prisma {
   export type DocumentUpdateWithoutStudentInput = {
     type?: StringFieldUpdateOperationsInput | string
     fileUrl?: StringFieldUpdateOperationsInput | string
+    keterangan?: NullableStringFieldUpdateOperationsInput | string | null
     uploadedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -28937,6 +28971,7 @@ export namespace Prisma {
     id?: IntFieldUpdateOperationsInput | number
     type?: StringFieldUpdateOperationsInput | string
     fileUrl?: StringFieldUpdateOperationsInput | string
+    keterangan?: NullableStringFieldUpdateOperationsInput | string | null
     uploadedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -28944,6 +28979,7 @@ export namespace Prisma {
     id?: IntFieldUpdateOperationsInput | number
     type?: StringFieldUpdateOperationsInput | string
     fileUrl?: StringFieldUpdateOperationsInput | string
+    keterangan?: NullableStringFieldUpdateOperationsInput | string | null
     uploadedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 

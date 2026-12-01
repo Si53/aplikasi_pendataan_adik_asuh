@@ -355,8 +355,8 @@ export function AdminAlokasiDanaView({
   return (
     <div className="space-y-8">
       {/* 1. Header Section */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1.5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1.5 lg:max-w-lg">
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-0.5 text-[11px] font-semibold text-white border border-white/30">
               Periode {selectedPeriode}
@@ -378,7 +378,7 @@ export function AdminAlokasiDanaView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 sm:gap-3 w-full lg:w-auto lg:ml-auto">
           {/* Tombol Atur Tarif Jenjang */}
           <button
             type="button"
@@ -387,9 +387,9 @@ export function AdminAlokasiDanaView({
               setRatesSuccess(null)
               setShowRatesModal(true)
             }}
-            className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-orange-500/20 active:scale-[0.98] transition cursor-pointer"
+            className="inline-flex h-10.5 items-center gap-2 rounded-2xl border border-stone-200 bg-white hover:bg-stone-50 px-4 text-xs sm:text-sm font-bold text-black shadow-2xs active:scale-[0.98] transition cursor-pointer"
           >
-            <Coins className="size-4" />
+            <Coins className="size-4 text-black" />
             <span>Atur Tarif Jenjang</span>
           </button>
 
@@ -415,7 +415,7 @@ export function AdminAlokasiDanaView({
           <button
             type="button"
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-stone-50 hover:text-stone-900 shadow-2xs transition cursor-pointer"
+            className="inline-flex h-10.5 items-center gap-2 rounded-2xl border border-stone-200 bg-white px-4 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-stone-50 hover:text-stone-900 shadow-2xs transition cursor-pointer"
           >
             <Download className="size-4 text-stone-500" />
             <span>Export Laporan</span>

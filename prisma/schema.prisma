@@ -138,8 +138,9 @@ model Document {
   id         Int      @id @default(autoincrement())
   studentId  Int      @map("student_id")
   student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  type       String // "KK" | "RAPOR" | "FOTO_ANAK" | "SKTM" | "PRESTASI"
+  type       String // "KK" | "RAPOR" | "FOTO_ANAK" | "SKTM" | "PRESTASI" | "RUMAH_ADIK_ASUH"
   fileUrl    String   @map("file_url")
+  keterangan String?  @map("keterangan")
   uploadedAt DateTime @default(now()) @map("uploaded_at")
 
   @@map("documents")

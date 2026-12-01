@@ -1,7 +1,9 @@
 "use server"
 
+import { randomUUID } from "node:crypto"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { uploadToR2 } from "@/lib/r2"
 import { revalidatePath } from "next/cache"
 
 export async function createAdminNoteAction(
@@ -583,6 +585,203 @@ export async function deleteRegionAction(
   } catch (error) {
     console.error("[deleteRegionAction Error]", error)
     return { success: false, error: "Gagal menghapus wilayah." }
+  }
+}
+
+const rumahAllowedMimeTypes = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "image/pjpeg",
+  "application/octet-stream",
+])
+
+const rumahAllowedExtensions = new Set([
+  "pdf",
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "heic",
+  "heif",
+])
+
+function isValidRumahFile(file: File): boolean {
+  const extension = file.name.split(".").pop()?.toLowerCase() || ""
+  if (rumahAllowedExtensions.has(extension)) return true
+  if (rumahAllowedMimeTypes.has(file.type)) return true
+  if (file.type.startsWith("image/")) return true
+  return false
+}
+
+/**
+ * Mengunggah satu atau lebih foto dokumentasi Rumah Adik Asuh beserta keterangan singkat (khusus Admin)
+ */
+export async function uploadRumahAdikAsuhAction(
+  formData: FormData
+): Promise<{ success: boolean; error?: string }> {
+  const session = await auth()
+  if (!session?.user || session.user.role !== "ADMIN") {
+    return { success: false, error: "Akses ditolak. Anda bukan Administrator." }
+  }
+
+  const studentIdRaw = String(formData.get("studentId") ?? "").trim()
+  const keteranganRaw = String(formData.get("keterangan") ?? "").trim()
+  const keterangansList = formData
+    .getAll("keterangans")
+    .map((v) => String(v ?? "").trim())
+
+  const rawFiles = formData.getAll("files")
+  const fallbackSingle = formData.get("file")
+  if (rawFiles.length === 0 && fallbackSingle) {
+    rawFiles.push(fallbackSingle)
+  }
+
+  const files = rawFiles.filter(
+    (entry): entry is File => entry instanceof File && entry.size > 0
+  )
+
+  const studentId = Number(studentIdRaw)
+  if (!studentId || isNaN(studentId)) {
+    return { success: false, error: "ID adik asuh tidak valid." }
+  }
+
+  if (files.length === 0) {
+    return { success: false, error: "Silakan pilih minimal satu foto rumah adik asuh." }
+  }
+
+  for (const file of files) {
+    if (!isValidRumahFile(file)) {
+      return {
+        success: false,
+        error: `Format berkas "${file.name}" tidak didukung. Gunakan gambar (JPG/PNG/WEBP/HEIC) atau PDF.`,
+      }
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      return {
+        success: false,
+        error: `Ukuran file "${file.name}" terlalu besar (maksimal 15 MB).`,
+      }
+    }
+  }
+
+  try {
+    const student = await prisma.student.findUnique({
+      where: { id: studentId },
+      select: { id: true },
+    })
+    if (!student) {
+      return { success: false, error: "Data adik asuh tidak ditemukan." }
+    }
+  } catch (dbCheckErr) {
+    console.error("[uploadRumahAdikAsuhAction student check error]", dbCheckErr)
+    return { success: false, error: "Gagal memverifikasi data adik asuh di database." }
+  }
+
+  const uploadedUrls: string[] = []
+  try {
+    for (const file of files) {
+      const extension = file.name.split(".").pop()?.toLowerCase() || "jpg"
+      const key = `students/${studentId}/rumah-${randomUUID()}.${extension}`
+      const contentType =
+        file.type || (extension === "pdf" ? "application/pdf" : "image/jpeg")
+
+      if (process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID) {
+        await uploadToR2({
+          key,
+          body: new Uint8Array(await file.arrayBuffer()),
+          contentType,
+        })
+        const publicUrl = process.env.R2_PUBLIC_URL
+          ? `${process.env.R2_PUBLIC_URL.replace(/\/$/, "")}/${key}`
+          : `/${key}`
+        uploadedUrls.push(publicUrl)
+      } else {
+        const buffer = Buffer.from(await file.arrayBuffer())
+        uploadedUrls.push(`data:${contentType};base64,${buffer.toString("base64")}`)
+      }
+    }
+  } catch (uploadErr) {
+    console.error("[uploadRumahAdikAsuhAction upload error]", uploadErr)
+    return {
+      success: false,
+      error: "Gagal mengunggah foto ke penyimpanan server. Periksa koneksi internet Anda dan coba lagi.",
+    }
+  }
+
+  try {
+    const now = new Date()
+
+    const recordsToCreate = uploadedUrls.map((url, idx) => ({
+      studentId,
+      type: "RUMAH_ADIK_ASUH",
+      fileUrl: url,
+      keterangan: (keterangansList[idx] ?? keteranganRaw) || null,
+      uploadedAt: now,
+    }))
+
+    try {
+      await prisma.document.createMany({
+        data: recordsToCreate,
+      })
+    } catch (prismaErr) {
+      const msg = prismaErr instanceof Error ? prismaErr.message : String(prismaErr)
+      if (msg.includes("Unknown argument") || msg.includes("keterangan")) {
+        for (const rec of recordsToCreate) {
+          await prisma.$executeRaw`
+            INSERT INTO documents (student_id, type, file_url, keterangan, uploaded_at)
+            VALUES (${rec.studentId}, 'RUMAH_ADIK_ASUH', ${rec.fileUrl}, ${rec.keterangan}, ${rec.uploadedAt})
+          `
+        }
+      } else {
+        throw prismaErr
+      }
+    }
+
+    revalidatePath(`/admin/dashboard/data-anak-asuh/${studentId}`)
+    return { success: true }
+  } catch (dbErr) {
+    console.error("[uploadRumahAdikAsuhAction DB error]", dbErr)
+    return { success: false, error: "Gagal menyimpan data foto rumah ke database." }
+  }
+}
+
+/**
+ * Menghapus dokumen Rumah Adik Asuh (khusus Admin)
+ */
+export async function deleteRumahAdikAsuhAction(
+  documentId: number,
+  studentId: number
+): Promise<{ success: boolean; error?: string }> {
+  const session = await auth()
+  if (!session?.user || session.user.role !== "ADMIN") {
+    return { success: false, error: "Akses ditolak. Anda bukan Administrator." }
+  }
+
+  try {
+    const doc = await prisma.document.findUnique({
+      where: { id: documentId },
+      select: { id: true, studentId: true, type: true },
+    })
+
+    if (!doc || doc.studentId !== studentId || doc.type !== "RUMAH_ADIK_ASUH") {
+      return { success: false, error: "Dokumen rumah adik asuh tidak ditemukan." }
+    }
+
+    await prisma.document.delete({
+      where: { id: documentId },
+    })
+
+    revalidatePath(`/admin/dashboard/data-anak-asuh/${studentId}`)
+    return { success: true }
+  } catch (error) {
+    console.error("[deleteRumahAdikAsuhAction Error]", error)
+    return { success: false, error: "Gagal menghapus dokumen rumah adik asuh." }
   }
 }
 

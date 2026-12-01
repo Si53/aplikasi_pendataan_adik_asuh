@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useState, useTransition, useRef } from "react"
+import { useRouter } from "next/navigation"
 import {
   Sparkles,
   GraduationCap,
@@ -27,8 +28,17 @@ import {
   FileCheck,
   Eye,
   Award,
+  Home,
+  UploadCloud,
+  Trash2,
+  X,
 } from "lucide-react"
-import { createAdminNoteAction, verifyDisbursementAction } from "@/app/actions/admin"
+import {
+  createAdminNoteAction,
+  verifyDisbursementAction,
+  uploadRumahAdikAsuhAction,
+  deleteRumahAdikAsuhAction,
+} from "@/app/actions/admin"
 import { formatGradeWithJenjang } from "@/lib/academic"
 import { getTarifForJenjang } from "@/lib/budget"
 
@@ -139,6 +149,7 @@ export interface AdminStudentDetailData {
     id: number
     type: string
     fileUrl: string
+    keterangan?: string | null
     uploadedAt?: string
     kelas?: string | null
     jenjang?: string | null
@@ -178,6 +189,7 @@ export function AdminStudentDetailTabs({
   data: AdminStudentDetailData
   scholarshipRates?: Record<string, number>
 }) {
+  const router = useRouter()
   const [activeTab, setActiveTab] = useState<
     "ringkasan" | "identitas" | "akademik" | "dana" | "dokumen_catatan"
   >("ringkasan")
@@ -190,6 +202,166 @@ export function AdminStudentDetailTabs({
   // Verify disbursement state
   const [verifyingId, setVerifyingId] = useState<number | null>(null)
   const [isVerifying, startVerifyTransition] = useTransition()
+
+  // Rumah Adik Asuh upload state (input manual multi-foto dengan catatan per foto)
+  const rumahFileInputRef = useRef<HTMLInputElement>(null)
+  const [showRumahForm, setShowRumahForm] = useState(false)
+  const [rumahFiles, setRumahFiles] = useState<
+    Array<{
+      id: string
+      file: File
+      name: string
+      size: number
+      previewUrl: string | null
+      keterangan: string
+    }>
+  >([])
+  const [rumahError, setRumahError] = useState<string | null>(null)
+  const [isUploadingRumah, startRumahTransition] = useTransition()
+  const [deletingRumahId, setDeletingRumahId] = useState<number | null>(null)
+  const [isDeletingRumah, startDeleteRumahTransition] = useTransition()
+
+  const handleRumahFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setRumahError(null)
+    const selectedFiles = Array.from(e.target.files || [])
+    e.target.value = ""
+    if (selectedFiles.length === 0) return
+
+    const validToAdd: Array<{
+      id: string
+      file: File
+      name: string
+      size: number
+      previewUrl: string | null
+      keterangan: string
+    }> = []
+
+    for (const rawFile of selectedFiles) {
+      if (rawFile.size > 15 * 1024 * 1024) {
+        setRumahError(
+          `Ukuran file "${rawFile.name}" terlalu besar (maksimal 15 MB). Silakan pilih file yang lebih kecil.`
+        )
+        continue
+      }
+
+      const processedFile =
+        rawFile.type.startsWith("image/") &&
+        !rawFile.type.includes("pdf") &&
+        rawFile.size > 500 * 1024
+          ? await compressImageClientSide(rawFile)
+          : rawFile
+
+      const previewUrl = processedFile.type.startsWith("image/")
+        ? URL.createObjectURL(processedFile)
+        : null
+
+      validToAdd.push({
+        id: `rumah-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        file: processedFile,
+        name: rawFile.name,
+        size: processedFile.size,
+        previewUrl,
+        keterangan: "",
+      })
+    }
+
+    if (validToAdd.length > 0) {
+      setRumahFiles((prev) => [...prev, ...validToAdd])
+    }
+  }
+
+  const handleUpdateRumahFileKeterangan = (id: string, value: string) => {
+    setRumahFiles((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, keterangan: value } : item))
+    )
+  }
+
+  const handleRemoveRumahFile = (id: string) => {
+    setRumahFiles((prev) => {
+      const target = prev.find((item) => item.id === id)
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl)
+      }
+      return prev.filter((item) => item.id !== id)
+    })
+  }
+
+  const resetRumahForm = () => {
+    setRumahFiles((prev) => {
+      prev.forEach((item) => {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+      })
+      return []
+    })
+    setRumahError(null)
+    if (rumahFileInputRef.current) {
+      rumahFileInputRef.current.value = ""
+    }
+  }
+
+  const handleUploadRumah = (e: React.FormEvent) => {
+    e.preventDefault()
+    setRumahError(null)
+
+    if (rumahFiles.length === 0) {
+      setRumahError("Silakan pilih minimal satu foto rumah adik asuh terlebih dahulu.")
+      return
+    }
+
+    const totalSize = rumahFiles.reduce((sum, item) => sum + item.size, 0)
+
+    startRumahTransition(async () => {
+      try {
+        if (totalSize <= 12 * 1024 * 1024) {
+          const formData = new FormData()
+          formData.append("studentId", String(data.student.id))
+          rumahFiles.forEach((item) => {
+            formData.append("files", item.file)
+            formData.append("keterangans", item.keterangan.trim())
+          })
+          const res = await uploadRumahAdikAsuhAction(formData)
+          if (!res.success) {
+            setRumahError(res.error || "Gagal mengunggah foto rumah adik asuh.")
+            return
+          }
+        } else {
+          // Jika total ukuran > 12 MB, unggah satu per satu agar tidak melebihi batas body server action
+          for (const item of rumahFiles) {
+            const formData = new FormData()
+            formData.append("studentId", String(data.student.id))
+            formData.append("files", item.file)
+            formData.append("keterangans", item.keterangan.trim())
+            const res = await uploadRumahAdikAsuhAction(formData)
+            if (!res.success) {
+              setRumahError(res.error || `Gagal mengunggah "${item.name}".`)
+              return
+            }
+          }
+        }
+
+        resetRumahForm()
+        setShowRumahForm(false)
+        router.refresh()
+      } catch (err) {
+        console.error("[handleUploadRumah error]", err)
+        setRumahError("Terjadi kesalahan koneksi saat mengunggah foto rumah.")
+      }
+    })
+  }
+
+  const handleDeleteRumah = (documentId: number) => {
+    setDeletingRumahId(documentId)
+    setRumahError(null)
+    startDeleteRumahTransition(async () => {
+      const res = await deleteRumahAdikAsuhAction(documentId, data.student.id)
+      setDeletingRumahId(null)
+      if (res.success) {
+        router.refresh()
+      } else {
+        setRumahError(res.error || "Gagal menghapus foto rumah.")
+      }
+    })
+  }
 
   const handleAddNote = (e: React.FormEvent) => {
     e.preventDefault()
@@ -244,8 +416,17 @@ export function AdminStudentDetailTabs({
   const prestasiDocs = documents.filter((d) => d.type === "PRESTASI")
   const kkDocs = documents.filter((d) => d.type === "KK")
   const sktmDocs = documents.filter((d) => d.type === "SKTM")
+  const rumahDocs = documents.filter((d) => d.type === "RUMAH_ADIK_ASUH")
   const otherDocs = documents.filter(
-    (d) => !["FOTO_ANAK", "RAPOR", "PRESTASI", "KK", "SKTM"].includes(d.type)
+    (d) =>
+      ![
+        "FOTO_ANAK",
+        "RAPOR",
+        "PRESTASI",
+        "KK",
+        "SKTM",
+        "RUMAH_ADIK_ASUH",
+      ].includes(d.type)
   )
 
   return (
@@ -1034,15 +1215,328 @@ export function AdminStudentDetailTabs({
               </span>
             </div>
 
-            {documents.length === 0 ? (
-              <div className="py-10 text-center text-xs text-stone-400 border border-dashed border-stone-200 rounded-2xl bg-stone-50/50">
-                <FileText className="size-8 text-stone-300 mx-auto mb-2" />
-                <p className="font-semibold text-stone-700">Belum Ada Dokumen Terunggah</p>
-                <p className="mt-1">
-                  Berkas foto, rapor, KK, atau SKTM belum diunggah untuk anak asuh ini.
-                </p>
+            <div className="space-y-6">
+              {/* 1.0 Rumah Adik Asuh (Input Manual oleh Admin) */}
+              <div className="space-y-3 rounded-2xl border border-amber-200/80 bg-amber-50/20 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider flex items-center gap-2">
+                      <Home className="size-4 text-orange-600" />
+                      <span>Rumah Adik Asuh</span>
+                    </h4>
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-200">
+                      {rumahDocs.length} Foto
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showRumahForm) {
+                        resetRumahForm()
+                        setShowRumahForm(false)
+                      } else {
+                        setShowRumahForm(true)
+                        setRumahError(null)
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition cursor-pointer print:hidden"
+                    title="Tambah foto rumah adik asuh"
+                  >
+                    {showRumahForm ? (
+                      <>
+                        <X className="size-3.5" />
+                        <span>Tutup Form</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="size-4" />
+                        <span>Tambah Foto Rumah</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Form Input Manual Admin untuk Foto Rumah Adik Asuh */}
+                {showRumahForm && (
+                  <form
+                    onSubmit={handleUploadRumah}
+                    className="rounded-2xl border border-orange-200 bg-white p-4 space-y-3.5 shadow-xs animate-in fade-in slide-in-from-top-1 duration-200 print:hidden"
+                  >
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-stone-800">
+                          Foto Rumah Adik Asuh <span className="text-rose-500">*</span>
+                        </label>
+                        {rumahFiles.length > 0 && (
+                          <span className="text-[11px] font-bold text-orange-700 bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
+                            {rumahFiles.length} foto dipilih
+                          </span>
+                        )}
+                      </div>
+
+                      <input
+                        ref={rumahFileInputRef}
+                        id="rumahAdikAsuhInput"
+                        type="file"
+                        multiple
+                        accept="image/*,.pdf"
+                        onChange={handleRumahFileChange}
+                        className="hidden"
+                      />
+
+                      {rumahFiles.length === 0 ? (
+                        <label
+                          htmlFor="rumahAdikAsuhInput"
+                          className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-orange-200 bg-orange-50/30 p-5 text-center cursor-pointer hover:bg-orange-50/70 transition"
+                        >
+                          <div className="flex size-10 items-center justify-center rounded-xl bg-orange-100 text-orange-600">
+                            <UploadCloud className="size-5" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-stone-800">
+                              Klik untuk memilih satu atau lebih foto rumah
+                            </p>
+                            <p className="text-[11px] text-stone-400 mt-0.5">
+                              Bisa pilih banyak foto sekaligus • Format JPG, PNG, WEBP, HEIC, atau PDF (Maks. 15 MB/file)
+                            </p>
+                          </div>
+                        </label>
+                      ) : (
+                        <div className="space-y-3">
+                          {rumahFiles.map((item, idx) => (
+                            <div
+                              key={item.id}
+                              className="flex flex-col gap-2.5 rounded-xl border border-orange-200 bg-orange-50/40 p-3"
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  {item.previewUrl ? (
+                                    <div className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-orange-200 bg-white">
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={item.previewUrl}
+                                        alt={`Preview Rumah ${idx + 1}`}
+                                        className="size-full object-cover"
+                                      />
+                                    </div>
+                                  ) : (
+                                    <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+                                      <FileText className="size-5" />
+                                    </div>
+                                  )}
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-bold text-stone-900 truncate max-w-[180px] sm:max-w-xs">
+                                      {idx + 1}. {item.name}
+                                    </p>
+                                    <p className="text-[11px] text-stone-500">
+                                      {(item.size / 1024).toFixed(0)} KB • Siap diunggah
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveRumahFile(item.id)}
+                                  className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                                  title="Hapus foto ini"
+                                >
+                                  <X className="size-4" />
+                                </button>
+                              </div>
+
+                              {/* Catatan khusus untuk masing-masing foto */}
+                              <div className="flex flex-col gap-1">
+                                <label
+                                  htmlFor={`rumah-note-${item.id}`}
+                                  className="text-[11px] font-bold text-stone-700"
+                                >
+                                  Catatan Foto #{idx + 1}
+                                </label>
+                                <input
+                                  id={`rumah-note-${item.id}`}
+                                  type="text"
+                                  value={item.keterangan}
+                                  onChange={(e) =>
+                                    handleUpdateRumahFileKeterangan(item.id, e.target.value)
+                                  }
+                                  placeholder="Contoh: Kamar mandi, Tampak depan, Ruang tamu, Dapur..."
+                                  className="h-10 w-full rounded-xl border border-stone-200 bg-white px-3 text-xs sm:text-sm font-medium text-stone-800 placeholder:text-stone-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 transition"
+                                  disabled={isUploadingRumah}
+                                />
+                              </div>
+                            </div>
+                          ))}
+
+                          <label
+                            htmlFor="rumahAdikAsuhInput"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-orange-300 bg-white px-3.5 py-2 text-xs font-bold text-orange-700 hover:bg-orange-50 cursor-pointer transition shadow-2xs"
+                          >
+                            <Plus className="size-3.5 text-orange-600" />
+                            <span>Tambah Foto Lagi</span>
+                          </label>
+                        </div>
+                      )}
+                    </div>
+
+                    {rumahError && (
+                      <p className="text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+                        <AlertCircle className="size-3.5 shrink-0" />
+                        <span>{rumahError}</span>
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetRumahForm()
+                          setShowRumahForm(false)
+                        }}
+                        disabled={isUploadingRumah}
+                        className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 hover:bg-stone-50 transition cursor-pointer disabled:opacity-50"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isUploadingRumah || rumahFiles.length === 0}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+                      >
+                        {isUploadingRumah ? (
+                          <>
+                            <Loader2 className="size-3.5 animate-spin" />
+                            <span>Mengunggah...</span>
+                          </>
+                        ) : (
+                          <>
+                            <UploadCloud className="size-3.5" />
+                            <span>
+                              Simpan Foto Rumah{rumahFiles.length > 1 ? ` (${rumahFiles.length})` : ""}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {rumahError && !showRumahForm && (
+                  <p className="text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+                    <AlertCircle className="size-3.5 shrink-0" />
+                    <span>{rumahError}</span>
+                  </p>
+                )}
+
+                {/* Daftar Foto Rumah yang Sudah Diunggah */}
+                {rumahDocs.length === 0 ? (
+                  !showRumahForm && (
+                    <div className="py-6 text-center text-xs text-stone-400 border border-dashed border-amber-200/80 rounded-xl bg-white/70">
+                      <Home className="size-6 text-amber-300 mx-auto mb-1.5" />
+                      <p className="font-semibold text-stone-600">
+                        Belum ada dokumentasi rumah adik asuh
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-stone-400">
+                        Klik tombol <strong>+ Tambah Foto Rumah</strong> untuk mengunggah foto dan keterangan kondisi rumah.
+                      </p>
+                    </div>
+                  )
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {rumahDocs.map((doc, idx) => (
+                      <div
+                        key={doc.id}
+                        className="flex flex-col justify-between gap-3 rounded-2xl bg-white p-3.5 border border-amber-200/80 shadow-2xs hover:border-orange-300 transition"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          {doc.fileUrl && !doc.fileUrl.toLowerCase().includes(".pdf") ? (
+                            <a
+                              href={doc.fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="relative size-16 shrink-0 overflow-hidden rounded-xl border border-amber-200 bg-amber-50 shadow-2xs group"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={doc.fileUrl}
+                                alt={`Rumah Adik Asuh ${idx + 1}`}
+                                className="size-full object-cover group-hover:scale-105 transition-transform duration-200"
+                              />
+                            </a>
+                          ) : (
+                            <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                              <Home className="size-6" />
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-bold text-xs sm:text-sm text-stone-900 leading-snug break-words">
+                                {doc.keterangan
+                                  ? doc.keterangan
+                                  : `Foto Rumah ${rumahDocs.length > 1 ? `#${idx + 1}` : ""}`}
+                              </p>
+                              {doc.uploadedAt && (
+                                <span className="text-[10px] font-mono text-stone-400 shrink-0 mt-0.5">
+                                  {new Date(doc.uploadedAt).toLocaleDateString("id-ID", {
+                                    day: "numeric",
+                                    month: "short",
+                                    year: "numeric",
+                                  })}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-semibold text-amber-700">
+                              {doc.keterangan
+                                ? `Foto Rumah ${rumahDocs.length > 1 ? `#${idx + 1}` : ""}`
+                                : "Tanpa catatan foto"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100">
+                          {doc.fileUrl && (
+                            <a
+                              href={doc.fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-xl bg-orange-50 border border-orange-200 px-3 py-1.5 text-xs font-bold text-orange-700 hover:bg-orange-100 transition shadow-2xs"
+                            >
+                              <Eye className="size-3" />
+                              <span>Lihat Foto</span>
+                              <ExternalLink className="size-3 text-orange-500" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRumah(doc.id)}
+                            disabled={isDeletingRumah && deletingRumahId === doc.id}
+                            className="inline-flex items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50 print:hidden"
+                            title="Hapus foto rumah ini"
+                          >
+                            {isDeletingRumah && deletingRumahId === doc.id ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="size-3.5" />
+                            )}
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            ) : (
+
+              {documents.filter((d) => d.type !== "RUMAH_ADIK_ASUH").length === 0 ? (
+                <div className="py-8 text-center text-xs text-stone-400 border border-dashed border-stone-200 rounded-2xl bg-stone-50/50">
+                  <FileText className="size-8 text-stone-300 mx-auto mb-2" />
+                  <p className="font-semibold text-stone-700">Belum Ada Dokumen Pendaftaran / Rapor Terunggah</p>
+                  <p className="mt-1">
+                    Berkas foto anak, rapor, KK, atau SKTM belum diunggah untuk anak asuh ini.
+                  </p>
+                </div>
+              ) : (
               <div className="space-y-5">
                 {/* 1.1 Foto Anak */}
                 {fotoDocs.length > 0 && (
@@ -1328,7 +1822,8 @@ export function AdminStudentDetailTabs({
                   </div>
                 )}
               </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* 2. SECTION CATATAN EVALUASI KAKAK ASUH */}
@@ -1428,4 +1923,72 @@ export function AdminStudentDetailTabs({
       )}
     </div>
   )
+}
+
+async function compressImageClientSide(file: File): Promise<File> {
+  if (
+    file.type === "application/pdf" ||
+    file.name.toLowerCase().endsWith(".pdf") ||
+    file.size < 500 * 1024
+  ) {
+    return file
+  }
+
+  try {
+    return await new Promise<File>((resolve) => {
+      const img = new window.Image()
+      const url = URL.createObjectURL(file)
+
+      img.onload = () => {
+        URL.revokeObjectURL(url)
+        const maxDimension = 1920
+        let { width, height } = img
+
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width)
+            width = maxDimension
+          } else {
+            width = Math.round((width * maxDimension) / height)
+            height = maxDimension
+          }
+        }
+
+        const canvas = document.createElement("canvas")
+        canvas.width = width
+        canvas.height = height
+        const ctx = canvas.getContext("2d")
+
+        if (!ctx) return resolve(file)
+
+        ctx.drawImage(img, 0, 0, width, height)
+        canvas.toBlob(
+          (blob) => {
+            if (blob && blob.size < file.size) {
+              const baseName = file.name.replace(/\.[^/.]+$/, "")
+              resolve(
+                new File([blob], `${baseName}.jpg`, {
+                  type: "image/jpeg",
+                  lastModified: Date.now(),
+                })
+              )
+            } else {
+              resolve(file)
+            }
+          },
+          "image/jpeg",
+          0.82
+        )
+      }
+
+      img.onerror = () => {
+        URL.revokeObjectURL(url)
+        resolve(file)
+      }
+
+      img.src = url
+    })
+  } catch {
+    return file
+  }
 }
