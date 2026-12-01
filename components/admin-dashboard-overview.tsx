@@ -347,7 +347,7 @@ export function AdminDashboardOverview({
       {/* 4. SEJAJAR DESKTOP: Kebutuhan Anggaran Beasiswa (Kiri) & Kondisi & Status Binaan (Kanan) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* KEBUTUHAN ANGGARAN BEASISWA (BREAKDOWN PER WILAYAH) */}
-        <div className="lg:col-span-7 rounded-3xl border border-stone-200/90 bg-white p-6 shadow-xs space-y-5 flex flex-col justify-between">
+        <div className="max-sm:order-2 lg:col-span-7 rounded-3xl border border-stone-200/90 bg-white p-6 shadow-xs space-y-5 flex flex-col justify-between">
           <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-100">
               <div>
@@ -461,7 +461,7 @@ export function AdminDashboardOverview({
         </div>
 
         {/* KONDISI & STATUS BINAAN */}
-        <div className="lg:col-span-5 rounded-3xl border border-stone-200/90 bg-white p-6 shadow-xs space-y-5 flex flex-col justify-between">
+        <div className="max-sm:order-1 lg:col-span-5 rounded-3xl border border-stone-200/90 bg-white p-6 shadow-xs space-y-5 flex flex-col justify-between">
           <div className="space-y-5">
             <div>
               <h2 className="text-base sm:text-lg font-extrabold text-stone-900">
